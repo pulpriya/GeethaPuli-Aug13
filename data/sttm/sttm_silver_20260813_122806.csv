@@ -1,0 +1,27 @@
+source_schema,source_table,source_column,target_schema,target_table,target_column,transformation_type,transformation_logic
+landing,sales_data 2,transaction_id,silver,sales_data 2_silver,transaction_id,passthrough,passthrough
+landing,sales_data 2,transaction_date,silver,sales_data 2_silver,transaction_date,date,date
+landing,sales_data 2,store_id,silver,sales_data 2_silver,store_id,passthrough,passthrough
+landing,sales_data 2,product_id,silver,sales_data 2_silver,product_id,passthrough,passthrough
+landing,sales_data 2,product_name,silver,sales_data 2_silver,product_name,passthrough,passthrough
+landing,sales_data 2,category,silver,sales_data 2_silver,category,passthrough,passthrough
+landing,sales_data 2,quantity,silver,sales_data 2_silver,quantity,passthrough,passthrough
+landing,sales_data 2,unit_price,silver,sales_data 2_silver,unit_price,passthrough,passthrough
+landing,sales_data 2,total_amount,silver,sales_data 2_silver,total_amount,passthrough,passthrough
+landing,sales_data 2,customer_segment,silver,sales_data 2_silver,customer_segment,passthrough,passthrough
+landing,sales_data 2,payment_method,silver,sales_data 2_silver,payment_method,passthrough,passthrough
+landing,sales_data 2,*,silver,sales_data 2_silver,_load_timestamp,passthrough,passthrough
+landing,sales_data 2,*,silver,sales_data 2_silver,_source_file,passthrough,passthrough
+landing,products 3,product_id,silver,products 3_silver,product_id,passthrough,passthrough
+landing,products 3,product_name,silver,products 3_silver,product_name,passthrough,passthrough
+landing,products 3,category,silver,products 3_silver,category,passthrough,passthrough
+landing,products 3,standard_price,silver,products 3_silver,standard_price,passthrough,passthrough
+landing,products 3,*,silver,products 3_silver,_load_timestamp,passthrough,passthrough
+landing,products 3,*,silver,products 3_silver,_source_file,passthrough,passthrough
+landing,stores 3,store_id,silver,stores 3_silver,store_id,passthrough,passthrough
+landing,stores 3,store_name,silver,stores 3_silver,store_name,passthrough,passthrough
+landing,stores 3,region,silver,stores 3_silver,region,passthrough,passthrough
+landing,stores 3,city,silver,stores 3_silver,city,passthrough,passthrough
+landing,stores 3,state,silver,stores 3_silver,state,passthrough,passthrough
+landing,stores 3,*,silver,stores 3_silver,_load_timestamp,passthrough,passthrough
+landing,stores 3,*,silver,stores 3_silver,_source_file,passthrough,passthrough

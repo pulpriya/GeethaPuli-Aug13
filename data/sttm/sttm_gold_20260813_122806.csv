@@ -1,0 +1,2 @@
+source_schema,source_table,source_column,target_schema,target_table,target_column,transformation_type,transformation_logic
+silver,sales_data 2_silver_20260813_122806,total_amount,gold,analytics_gold,total_revenue,aggregate,SUM(total_amount) AS total_revenue
