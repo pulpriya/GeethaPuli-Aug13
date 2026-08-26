@@ -1,0 +1,27 @@
+source_schema,source_table,source_column,target_schema,target_table,target_column,transformation_type,transformation_logic
+raw,sales_data 2,transaction_id,bronze,sales_data 2,transaction_id,type_cast,str
+raw,sales_data 2,transaction_date,bronze,sales_data 2,transaction_date,type_cast,datetime
+raw,sales_data 2,store_id,bronze,sales_data 2,store_id,type_cast,str
+raw,sales_data 2,product_id,bronze,sales_data 2,product_id,type_cast,str
+raw,sales_data 2,product_name,bronze,sales_data 2,product_name,type_cast,str
+raw,sales_data 2,category,bronze,sales_data 2,category,type_cast,str
+raw,sales_data 2,quantity,bronze,sales_data 2,quantity,type_cast,int
+raw,sales_data 2,unit_price,bronze,sales_data 2,unit_price,type_cast,float
+raw,sales_data 2,total_amount,bronze,sales_data 2,total_amount,type_cast,float
+raw,sales_data 2,customer_segment,bronze,sales_data 2,customer_segment,type_cast,str
+raw,sales_data 2,payment_method,bronze,sales_data 2,payment_method,type_cast,str
+raw,sales_data 2,,bronze,sales_data 2,load_timestamp,metadata_inject,_load_timestamp
+raw,sales_data 2,,bronze,sales_data 2,source_file,metadata_inject,_source_file
+raw,products 3,product_id,bronze,products 3,product_id,type_cast,str
+raw,products 3,product_name,bronze,products 3,product_name,type_cast,str
+raw,products 3,category,bronze,products 3,category,type_cast,str
+raw,products 3,standard_price,bronze,products 3,standard_price,type_cast,float
+raw,products 3,,bronze,products 3,load_timestamp,metadata_inject,_load_timestamp
+raw,products 3,,bronze,products 3,source_file,metadata_inject,_source_file
+raw,stores 3,store_id,bronze,stores 3,store_id,type_cast,str
+raw,stores 3,store_name,bronze,stores 3,store_name,type_cast,str
+raw,stores 3,region,bronze,stores 3,region,type_cast,str
+raw,stores 3,city,bronze,stores 3,city,type_cast,str
+raw,stores 3,state,bronze,stores 3,state,type_cast,str
+raw,stores 3,,bronze,stores 3,load_timestamp,metadata_inject,_load_timestamp
+raw,stores 3,,bronze,stores 3,source_file,metadata_inject,_source_file

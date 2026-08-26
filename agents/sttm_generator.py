@@ -241,6 +241,8 @@ def generate_bronze_sttm(profile_path: str, business_intent: str, run_id: str) -
     p = Path(profile_path)
     data = json.loads(p.read_text(encoding="utf-8"))
     rows = _llm_fallback_bronze(data)
+    llm_success = False
+    fallback_reason = None
 
     try:
         prompt = (
@@ -256,12 +258,15 @@ def generate_bronze_sttm(profile_path: str, business_intent: str, run_id: str) -
         llm_rows = _parse_llm_csv(csv_text)
         if llm_rows and all(k in llm_rows[0] for k in REQUIRED_COLS):
             rows = llm_rows
-    except Exception:
-        pass
+            llm_success = True
+    except Exception as exc:
+        fallback_reason = type(exc).__name__
 
     out = Path(STTM_DIR) / f"sttm_bronze_{run_id}.csv"
     path = _write_sttm(rows, out)
-    audit.log("sttm_generator", "generated_bronze", sttm_path=path)
+    audit.log("sttm_generator", "generated_bronze", sttm_path=path,
+              llm_success=llm_success, fallback_used=not llm_success,
+              fallback_reason=fallback_reason)
     return path
 
 
@@ -269,6 +274,8 @@ def generate_silver_sttm(bronze_paths: List[str], bronze_sttm_path: str, busines
     _ensure_sttm_dir()
     audit = AuditLogger(run_id)
     rows = _llm_fallback_silver(bronze_sttm_path)
+    llm_success = False
+    fallback_reason = None
 
     try:
         with open(bronze_sttm_path, "r", encoding="utf-8") as f:
@@ -285,12 +292,15 @@ def generate_silver_sttm(bronze_paths: List[str], bronze_sttm_path: str, busines
         llm_rows = _parse_llm_csv(csv_text)
         if llm_rows and all(k in llm_rows[0] for k in REQUIRED_COLS):
             rows = llm_rows
-    except Exception:
-        pass
+            llm_success = True
+    except Exception as exc:
+        fallback_reason = type(exc).__name__
 
     out = Path(STTM_DIR) / f"sttm_silver_{run_id}.csv"
     path = _write_sttm(rows, out)
-    audit.log("sttm_generator", "generated_silver", sttm_path=path)
+    audit.log("sttm_generator", "generated_silver", sttm_path=path,
+              llm_success=llm_success, fallback_used=not llm_success,
+              fallback_reason=fallback_reason)
     return path
 
 
@@ -298,6 +308,8 @@ def generate_gold_sttm(silver_paths: List[str], silver_sttm_path: str, business_
     _ensure_sttm_dir()
     audit = AuditLogger(run_id)
     rows = _llm_fallback_gold(business_intent)
+    llm_success = False
+    fallback_reason = None
 
     try:
         silver_summary = []
@@ -320,10 +332,13 @@ def generate_gold_sttm(silver_paths: List[str], silver_sttm_path: str, business_
         llm_rows = _parse_llm_csv(csv_text)
         if llm_rows and all(k in llm_rows[0] for k in REQUIRED_COLS):
             rows = llm_rows
-    except Exception:
-        pass
+            llm_success = True
+    except Exception as exc:
+        fallback_reason = type(exc).__name__
 
     out = Path(STTM_DIR) / f"sttm_gold_{run_id}.csv"
     path = _write_sttm(rows, out)
-    audit.log("sttm_generator", "generated_gold", sttm_path=path)
+    audit.log("sttm_generator", "generated_gold", sttm_path=path,
+              llm_success=llm_success, fallback_used=not llm_success,
+              fallback_reason=fallback_reason)
     return path

@@ -59,7 +59,7 @@ class TestLLMIntegration(unittest.TestCase):
                 os.environ["GROQ_MODEL"] = original_model
             os.environ.pop("LLM_PROVIDER", None)
 
-    def test_generate_business_summary_raises_without_fallback(self):
+    def test_generate_business_summary_falls_back_when_provider_fails(self):
         class FakeGroq:
             def __init__(self, api_key):
                 self.api_key = api_key
@@ -78,11 +78,11 @@ class TestLLMIntegration(unittest.TestCase):
         os.environ["LLM_PROVIDER"] = "groq"
 
         try:
-            with self.assertRaises(RuntimeError):
-                llm.generate_business_summary(
-                    business_intent="Revenue growth",
-                    table_names=["sales"],
-                )
+            result = llm.generate_business_summary(
+                business_intent="Revenue growth",
+                table_names=["sales"],
+            )
+            self.assertIn("generated locally", result)
         finally:
             llm.Groq = original
             if original_key is None:

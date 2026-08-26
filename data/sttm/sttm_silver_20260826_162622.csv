@@ -1,0 +1,27 @@
+source_schema,source_table,source_column,target_schema,target_table,target_column,transformation_type,transformation_logic
+raw,sales_data 2,transaction_id,silver,sales_data_2_silver,transaction_id,type_cast,str
+raw,sales_data 2,transaction_date,silver,sales_data_2_silver,transaction_date,type_cast,to_date(transaction_date
+raw,sales_data 2,store_id,silver,sales_data_2_silver,store_id,type_cast,str
+raw,sales_data 2,product_id,silver,sales_data_2_silver,product_id,type_cast,str
+raw,sales_data 2,product_name,silver,sales_data_2_silver,product_name,type_cast,str
+raw,sales_data 2,category,silver,sales_data_2_silver,category,standardize_text,lower(trim(category))
+raw,sales_data 2,quantity,silver,sales_data_2_silver,quantity,type_cast,int
+raw,sales_data 2,unit_price,silver,sales_data_2_silver,unit_price,type_cast,float
+raw,sales_data 2,total_amount,silver,sales_data_2_silver,total_amount,type_cast,float
+raw,sales_data 2,customer_segment,silver,sales_data_2_silver,customer_segment,standardize_text,lower(trim(customer_segment))
+raw,sales_data 2,payment_method,silver,sales_data_2_silver,payment_method,type_cast,str
+raw,sales_data 2,,silver,sales_data_2_silver,_load_timestamp,metadata_inject,_load_timestamp
+raw,sales_data 2,,silver,sales_data_2_silver,_source_file,metadata_inject,_source_file
+raw,products 3,product_id,silver,products_3_silver,product_id,type_cast,str
+raw,products 3,product_name,silver,products_3_silver,product_name,type_cast,str
+raw,products 3,category,silver,products_3_silver,category,standardize_text,lower(trim(category))
+raw,products 3,standard_price,silver,products_3_silver,standard_price,type_cast,float
+raw,products 3,,silver,products_3_silver,_load_timestamp,metadata_inject,_load_timestamp
+raw,products 3,,silver,products_3_silver,_source_file,metadata_inject,_source_file
+raw,stores 3,store_id,silver,stores_3_silver,store_id,type_cast,str
+raw,stores 3,store_name,silver,stores_3_silver,store_name,type_cast,str
+raw,stores 3,region,silver,stores_3_silver,region,type_cast,str
+raw,stores 3,city,silver,stores_3_silver,city,type_cast,str
+raw,stores 3,state,silver,stores_3_silver,state,type_cast,str
+raw,stores 3,,silver,stores_3_silver,_load_timestamp,metadata_inject,_load_timestamp
+raw,stores 3,,silver,stores_3_silver,_source_file,metadata_inject,_source_file

@@ -28,17 +28,16 @@ def _parse_group_by(logic: str):
 
 
 def _parse_aggregate(logic: str):
-    if "sum(" in logic.lower():
-        try:
-            start = logic.lower().index("sum(") + 4
-            end = logic.index(")")
-            inside = logic[start:end].strip()
-            alias = None
-            if "as" in logic.lower():
-                alias = logic.split("AS")[-1].strip()
-            return (inside.strip(), alias or f"sum_{inside.strip()}")
-        except Exception:
-            return None
+    match = re.match(
+        r"\s*(sum|avg|mean|count|max|min)\s*\(\s*([^)]+)\s*\)"
+        r"(?:\s+as\s+([A-Za-z0-9_]+))?\s*$",
+        logic,
+        flags=re.IGNORECASE,
+    )
+    if match:
+        operation, column, alias = match.groups()
+        operation = "mean" if operation.lower() == "avg" else operation.lower()
+        return column.strip(), operation, alias or f"{operation}_{column.strip()}"
     return None
 
 
@@ -50,12 +49,14 @@ def run(silver_paths: List[str], sttm_path: str, business_intent: str, run_id: s
 
     tables: Dict[str, pd.DataFrame] = {}
     for p in silver_paths:
-        try:
-            df = pd.read_parquet(p)
-            name = _clean_table_name(Path(p).stem.replace(f"_silver_{run_id}", ""))
-            tables[name] = df
-        except Exception:
-            pass
+        df = pd.read_parquet(p)
+        stem = Path(p).stem
+        name = _clean_table_name(stem.replace(f"_silver_{run_id}", ""))
+        tables[name] = df
+        tables[_clean_table_name(stem.replace(f"_{run_id}", ""))] = df
+        base_name = re.sub(r"_[0-9]+$", "", name)
+        tables[base_name] = df
+        tables[f"{base_name}_silver"] = df
 
     def _normalize_name(s: str) -> str:
         if not isinstance(s, str):
@@ -72,50 +73,70 @@ def run(silver_paths: List[str], sttm_path: str, business_intent: str, run_id: s
         grouped.setdefault(tgt, []).append(r)
 
     for tgt_table, rules in grouped.items():
-        base = _normalize_name(rules[0].get("source_table_norm", rules[0].get("source_table", "")))
-        df = tables.get(base, pd.DataFrame())
-        if df.empty and "sales_data" in tables:
-            df = tables["sales_data"].copy()
+        join_rules = [r for r in rules if str(r.get("transformation_type", "")).lower() == "join"]
+        source_rules = [r for r in rules if str(r.get("source_column", "")) != "*"]
+        base_name = _normalize_name(join_rules[0].get("source_table", "") if join_rules else source_rules[0].get("source_table", ""))
+        if base_name not in tables:
+            raise ValueError(f"Gold STTM source table not found: {base_name}")
+        df = tables[base_name].copy()
 
         for r in rules:
             logic = str(r.get("transformation_logic", ""))
-            rtype = r["transformation_type"]
+            rtype = str(r.get("transformation_type", "")).lower()
             if rtype == "join":
                 parsed = _parse_join(logic)
-                if parsed:
-                    a, b, key = parsed
-                    a_norm = _normalize_name(a)
-                    b_norm = _normalize_name(b)
-                    if a_norm in tables and b_norm in tables:
-                        df = tables[a_norm].merge(tables[b_norm], on=key, how="left")
-            elif rtype == "group_by":
-                group_col = _parse_group_by(logic)
-                if group_col and group_col in df.columns:
-                    df = df.groupby(group_col, as_index=False).size().reset_index()
-                    df.columns = [group_col, "record_count"]
-            elif rtype == "aggregate":
-                agg = _parse_aggregate(logic)
-                if agg:
-                    col, alias = agg
-                    if col in df.columns:
-                        group_cols = [c for c in df.columns if c in {"category", "product_id", "store_id", "region"}]
-                        if group_cols:
-                            df = df.groupby(group_cols, as_index=False)[col].sum().rename(columns={col: alias})
-                        else:
-                            df = df[[col]].copy().rename(columns={col: alias})
+                if not parsed:
+                    raise ValueError(f"Invalid Gold join rule: {logic}")
+                left, right, key = parsed
+                left_table = tables.get(_normalize_name(left))
+                right_table = tables.get(_normalize_name(right))
+                if left_table is None or right_table is None:
+                    raise ValueError(f"Gold STTM join table not found: {left}:{right}")
+                df = left_table.merge(right_table, on=key, how="left", suffixes=("", "_right"))
 
-        if df.empty:
-            for name, table_df in tables.items():
-                if "total_amount" in table_df.columns:
-                    df = table_df.copy()
-                    break
+        group_cols = []
+        for r in rules:
+            if str(r.get("transformation_type", "")).lower() == "group_by":
+                group_col = str(r.get("target_column", "")).strip() or _parse_group_by(str(r.get("transformation_logic", "")))
+                if group_col:
+                    group_cols.append(group_col)
 
-        if "category" in df.columns and "total_amount" in df.columns:
-            df = df.groupby("category", as_index=False)["total_amount"].sum().rename(columns={"total_amount": "total_revenue"})
-        elif "total_revenue" in df.columns:
-            df = df.rename(columns={"total_revenue": "total_revenue"})
-        elif "total_amount" in df.columns:
-            df = df[["total_amount"]].copy().rename(columns={"total_amount": "total_revenue"})
+        aggregate_specs = []
+        for r in rules:
+            if str(r.get("transformation_type", "")).lower() == "aggregate":
+                aggregate_logic = str(r.get("transformation_logic", ""))
+                agg = _parse_aggregate(aggregate_logic)
+                if not agg:
+                    raise ValueError(f"Invalid Gold aggregate rule: {logic}")
+                aggregate_specs.append(agg)
+
+        if aggregate_specs:
+            aggregations = {column: operation for column, operation, _ in aggregate_specs}
+            aliases = {column: alias for column, _, alias in aggregate_specs}
+            missing = [column for column in aggregations if column not in df.columns]
+            if missing:
+                raise ValueError(f"Gold STTM aggregate columns not found: {missing}")
+            if group_cols:
+                missing_groups = [column for column in group_cols if column not in df.columns]
+                if missing_groups:
+                    raise ValueError(f"Gold STTM group columns not found: {missing_groups}")
+                df = df.groupby(group_cols, as_index=False).agg(aggregations).rename(columns=aliases)
+            else:
+                df = df.agg(aggregations).to_frame().T.rename(columns=aliases)
+
+        rename_map = {}
+        for r in rules:
+            source = str(r.get("source_column", "")).strip()
+            target = str(r.get("target_column", "")).strip()
+            if source and target and source != "*" and source != target and source in df.columns:
+                rename_map[source] = target
+        if rename_map:
+            df = df.rename(columns=rename_map)
+
+        approved_columns = [str(r.get("target_column", "")).strip() for r in rules]
+        approved_columns = [column for column in dict.fromkeys(approved_columns) if column and column != "*"]
+        if approved_columns:
+            df = df[[column for column in approved_columns if column in df.columns]]
 
         if "pk_gold_id" not in df.columns:
             df.insert(0, "pk_gold_id", range(1, len(df) + 1))
