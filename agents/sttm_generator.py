@@ -152,7 +152,17 @@ def generate_gold_sttm(silver_paths: List[str], silver_sttm_path: str, business_
     if "category" in business_text or "revenue" in business_text or "sales" in business_text:
         rows.append({
             "source_schema": "silver",
-            "source_table": ",".join(source_tables) if source_tables else "sales_data",
+            "source_table": "sales_data_silver",
+            "source_column": "product_id",
+            "target_schema": "gold",
+            "target_table": target_table,
+            "target_column": "product_id",
+            "transformation_type": "join",
+            "transformation_logic": "join_left:sales_data:products:product_id",
+        })
+        rows.append({
+            "source_schema": "silver",
+            "source_table": "sales_data_silver",
             "source_column": "category",
             "target_schema": "gold",
             "target_table": target_table,
@@ -162,7 +172,7 @@ def generate_gold_sttm(silver_paths: List[str], silver_sttm_path: str, business_
         })
         rows.append({
             "source_schema": "silver",
-            "source_table": ",".join(source_tables) if source_tables else "sales_data",
+            "source_table": "sales_data_silver",
             "source_column": "total_amount",
             "target_schema": "gold",
             "target_table": target_table,
@@ -173,7 +183,7 @@ def generate_gold_sttm(silver_paths: List[str], silver_sttm_path: str, business_
     elif "store" in business_text or "region" in business_text:
         rows.append({
             "source_schema": "silver",
-            "source_table": ",".join(source_tables) if source_tables else "sales_data",
+            "source_table": "sales_data_silver",
             "source_column": "store_id",
             "target_schema": "gold",
             "target_table": target_table,
@@ -184,7 +194,7 @@ def generate_gold_sttm(silver_paths: List[str], silver_sttm_path: str, business_
     else:
         rows.append({
             "source_schema": "silver",
-            "source_table": ",".join(source_tables) if source_tables else "sales_data",
+            "source_table": "sales_data_silver",
             "source_column": "*",
             "target_schema": "gold",
             "target_table": target_table,

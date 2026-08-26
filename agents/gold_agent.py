@@ -21,6 +21,12 @@ def _parse_join(logic: str):
     return None
 
 
+def _parse_group_by(logic: str):
+    if logic.lower().startswith("group_by:"):
+        return logic.split(":", 1)[1].strip()
+    return None
+
+
 def _parse_aggregate(logic: str):
     if "sum(" in logic.lower():
         try:
@@ -73,7 +79,8 @@ def run(silver_paths: List[str], sttm_path: str, business_intent: str, run_id: s
 
         for r in rules:
             logic = str(r.get("transformation_logic", ""))
-            if r["transformation_type"] == "join":
+            rtype = r["transformation_type"]
+            if rtype == "join":
                 parsed = _parse_join(logic)
                 if parsed:
                     a, b, key = parsed
@@ -81,25 +88,21 @@ def run(silver_paths: List[str], sttm_path: str, business_intent: str, run_id: s
                     b_norm = _normalize_name(b)
                     if a_norm in tables and b_norm in tables:
                         df = tables[a_norm].merge(tables[b_norm], on=key, how="left")
-            elif r["transformation_type"] == "aggregate":
+            elif rtype == "group_by":
+                group_col = _parse_group_by(logic)
+                if group_col and group_col in df.columns:
+                    df = df.groupby(group_col, as_index=False).size().reset_index()
+                    df.columns = [group_col, "record_count"]
+            elif rtype == "aggregate":
                 agg = _parse_aggregate(logic)
                 if agg:
                     col, alias = agg
                     if col in df.columns:
-                        try:
-                            if any(c in df.columns for c in ["category", "product_id", "store_id"]):
-                                group_cols = [c for c in df.columns if c in {"category", "product_id", "store_id"}]
-                                if group_cols:
-                                    df = df.groupby(group_cols, as_index=False)[col].sum().rename(columns={col: alias})
-                                else:
-                                    df = df[[col]].copy().rename(columns={col: alias})
-                            else:
-                                df = df[[col]].copy().rename(columns={col: alias})
-                        except Exception:
-                            pass
-            elif r["transformation_type"] == "group_by":
-                if "category" in df.columns and "total_amount" in df.columns:
-                    df = df.groupby("category", as_index=False)["total_amount"].sum().rename(columns={"total_amount": "total_revenue"})
+                        group_cols = [c for c in df.columns if c in {"category", "product_id", "store_id", "region"}]
+                        if group_cols:
+                            df = df.groupby(group_cols, as_index=False)[col].sum().rename(columns={col: alias})
+                        else:
+                            df = df[[col]].copy().rename(columns={col: alias})
 
         if df.empty:
             for name, table_df in tables.items():
@@ -109,6 +112,8 @@ def run(silver_paths: List[str], sttm_path: str, business_intent: str, run_id: s
 
         if "category" in df.columns and "total_amount" in df.columns:
             df = df.groupby("category", as_index=False)["total_amount"].sum().rename(columns={"total_amount": "total_revenue"})
+        elif "total_revenue" in df.columns:
+            df = df.rename(columns={"total_revenue": "total_revenue"})
         elif "total_amount" in df.columns:
             df = df[["total_amount"]].copy().rename(columns={"total_amount": "total_revenue"})
 
