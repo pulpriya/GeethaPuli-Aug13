@@ -1,0 +1,2 @@
+source_schema,source_table,source_column,target_schema,target_table,target_column,transformation_type,transformation_logic
+silver,sales_data_2_silver_20260826_161148,"category,total_amount",gold,category_revenue_gold,total_revenue,aggregation,"GROUP BY category, SUM(total_amount) AS total_revenue"
