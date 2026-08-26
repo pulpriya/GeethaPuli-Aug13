@@ -17,14 +17,20 @@ TRACES_DIR = BASE_DIR / "data" / "traces"
 REPORTS_DIR = BASE_DIR / "reports"
 AUDIT_DIR = BASE_DIR / "audit_logs"
 
-# LLM / GitHub Models config
+# LLM config
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 GITHUB_BASE_URL = os.getenv("GITHUB_BASE_URL", "https://models.github.ai/inference")
 GITHUB_MODEL = os.getenv("GITHUB_MODEL", "gpt-4.1-mini")
 if "/" not in GITHUB_MODEL:
     GITHUB_MODEL = f"openai/{GITHUB_MODEL}"
 
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "github").strip().lower()
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "groq/compound-mini")
+
+LLM_PROVIDER = os.getenv(
+    "LLM_PROVIDER",
+    "groq" if GROQ_API_KEY else "github",
+).strip().lower()
 
 
 def ensure_dirs():

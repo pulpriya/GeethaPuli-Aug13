@@ -8,6 +8,7 @@ import plotly.express as px
 
 from core.config import REPORTS_DIR
 from core.audit import AuditLogger
+from core.llm import generate_business_summary
 
 
 def generate_report(gold_paths: List[str], business_intent: str, run_id: str) -> str:
@@ -40,7 +41,12 @@ def generate_report(gold_paths: List[str], business_intent: str, run_id: str) ->
         chart_html = fig.to_html(full_html=False, include_plotlyjs='cdn')
 
     table_html = df.to_html(index=False)
-    narrative = f"Executive summary for: {business_intent}.\nGenerated {datetime.now(timezone.utc).isoformat()}"
+    narrative = generate_business_summary(
+        business_intent=business_intent,
+        table_names=list(tables.keys()),
+        row_count=int(len(df)) if hasattr(df, "__len__") else None,
+        extra_context=f"Generated {datetime.now(timezone.utc).isoformat()}"
+    )
 
     html = f"""
 <html>
