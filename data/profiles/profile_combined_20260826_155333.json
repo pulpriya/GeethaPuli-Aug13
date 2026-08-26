@@ -1,0 +1,26 @@
+{
+  "run_id": "20260826_155333",
+  "tables": {
+    "sales_data": {
+      "row_count": 0,
+      "columns": {}
+    },
+    "2": {
+      "row_count": 0,
+      "columns": {}
+    },
+    "products": {
+      "row_count": 0,
+      "columns": {}
+    },
+    "3": {
+      "row_count": 0,
+      "columns": {}
+    },
+    "stores": {
+      "row_count": 0,
+      "columns": {}
+    }
+  },
+  "candidate_join_keys": {}
+}

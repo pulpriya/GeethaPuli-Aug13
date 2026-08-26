@@ -1,11 +1,18 @@
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 from typing import List
 
 import pandas as pd
 
 from core.config import BRONZE_DIR
 from core.audit import AuditLogger
+
+
+def _clean_table_name(name: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9]+", "_", str(name).strip())
+    cleaned = cleaned.strip("_")
+    return cleaned or "table"
 
 
 def _cast_column(df: pd.DataFrame, src: str, tgt: str, logic: str):
@@ -20,7 +27,7 @@ def _cast_column(df: pd.DataFrame, src: str, tgt: str, logic: str):
     elif logic == "int":
         df[src] = pd.to_numeric(df[src], errors="coerce").astype("Int64")
         df.rename(columns={src: tgt}, inplace=True)
-    elif logic == "str" or logic == "passthrough":
+    elif logic in {"str", "passthrough", "string"}:
         df[src] = df[src].astype(str)
         df.rename(columns={src: tgt}, inplace=True)
 
@@ -30,12 +37,16 @@ def run(input_files: List[str], sttm_path: str, run_id: str) -> List[str]:
     audit = AuditLogger(run_id)
     out_paths = []
     sttm = pd.read_csv(sttm_path)
+    if "source_table" in sttm.columns:
+        sttm["source_table_norm"] = sttm["source_table"].map(_clean_table_name)
 
     for fp in input_files:
         p = Path(fp)
-        table = p.stem
+        table = _clean_table_name(p.stem)
+        if not p.exists():
+            continue
         df = pd.read_csv(fp)
-        rules = sttm[sttm["source_table"] == table]
+        rules = sttm[sttm["source_table_norm"] == table].copy() if "source_table_norm" in sttm.columns else sttm
         for _, r in rules.iterrows():
             ttype = r["transformation_type"]
             if ttype == "type_cast":
@@ -43,7 +54,6 @@ def run(input_files: List[str], sttm_path: str, run_id: str) -> List[str]:
             elif ttype == "passthrough":
                 if r["source_column"] in df.columns:
                     df.rename(columns={r["source_column"]: r["target_column"]}, inplace=True)
-            # metadata_inject skipped here
 
         df["_load_timestamp"] = datetime.now(timezone.utc).isoformat()
         df["_source_file"] = str(p)

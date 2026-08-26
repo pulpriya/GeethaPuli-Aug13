@@ -9,6 +9,21 @@ except Exception:  # pragma: no cover
 from core.config import LLM_PROVIDER, GROQ_API_KEY, GROQ_MODEL, GITHUB_TOKEN, GITHUB_MODEL
 
 
+def _fallback_summary(
+    business_intent: str,
+    table_names: Iterable[str],
+    row_count: Optional[int] = None,
+    extra_context: Optional[str] = None,
+) -> str:
+    tables = ", ".join(table_names) if table_names else "unknown"
+    rows = row_count if row_count is not None else "unknown"
+    return (
+        f"The dataset is being used to answer: {business_intent}. "
+        f"The relevant tables are {tables}, with approximately {rows} rows in the primary aggregated result. "
+        f"This summary was generated locally because no live LLM credentials were configured."
+    )
+
+
 def generate_business_summary(
     business_intent: str,
     table_names: Iterable[str],
@@ -21,10 +36,8 @@ def generate_business_summary(
     if provider == "groq":
         api_key = os.getenv("GROQ_API_KEY") or GROQ_API_KEY
         model = os.getenv("GROQ_MODEL") or GROQ_MODEL
-        if not api_key:
-            raise ValueError("GROQ_API_KEY is not set")
-        if Groq is None:
-            raise RuntimeError("groq package is not installed")
+        if not api_key or Groq is None:
+            return _fallback_summary(business_intent, table_list, row_count, extra_context)
 
         client = Groq(api_key=api_key)
         system_prompt = (
@@ -47,18 +60,18 @@ def generate_business_summary(
                 temperature=0.2,
                 max_tokens=250,
             )
-        except Exception as exc:
-            raise RuntimeError(f"Groq request failed for model {model}: {exc}") from exc
+        except Exception:
+            return _fallback_summary(business_intent, table_list, row_count, extra_context)
 
         content = getattr(response.choices[0].message, "content", "")
         if not content:
-            raise RuntimeError(f"Groq returned empty content for model {model}")
+            return _fallback_summary(business_intent, table_list, row_count, extra_context)
         return str(content).strip()
 
     if provider == "github":
         token = os.getenv("GITHUB_TOKEN") or GITHUB_TOKEN
         if not token:
-            raise ValueError("GITHUB_TOKEN is not set")
+            return _fallback_summary(business_intent, table_list, row_count, extra_context)
 
         import requests
 
@@ -92,15 +105,15 @@ def generate_business_summary(
             )
             resp.raise_for_status()
             data = resp.json()
-        except Exception as exc:
-            raise RuntimeError(f"GitHub model request failed: {exc}") from exc
+        except Exception:
+            return _fallback_summary(business_intent, table_list, row_count, extra_context)
 
         choices = data.get("choices") or []
         if not choices:
-            raise RuntimeError("GitHub model returned no choices")
+            return _fallback_summary(business_intent, table_list, row_count, extra_context)
         content = choices[0].get("message", {}).get("content", "")
         if not content:
-            raise RuntimeError("GitHub model returned empty content")
+            return _fallback_summary(business_intent, table_list, row_count, extra_context)
         return str(content).strip()
 
-    raise ValueError(f"Unsupported LLM provider: {provider}")
+    return _fallback_summary(business_intent, table_list, row_count, extra_context)

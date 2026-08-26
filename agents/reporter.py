@@ -22,7 +22,6 @@ def generate_report(gold_paths: List[str], business_intent: str, run_id: str) ->
         except Exception:
             pass
 
-    # simple narrative and chart: pick first table
     if not tables:
         summary = {"note": "no gold tables available"}
         out_json = REPORTS_DIR / f"report_{run_id}.json"
@@ -36,8 +35,9 @@ def generate_report(gold_paths: List[str], business_intent: str, run_id: str) ->
     numeric = df.select_dtypes(include="number")
     chart_html = ""
     if not numeric.empty:
-        col = numeric.columns[0]
-        fig = px.bar(df, x=df.columns[1] if len(df.columns) > 1 else df.index, y=col, title=f"{col} by {name}")
+        measurement_col = numeric.columns[0]
+        x_axis = df.columns[1] if len(df.columns) > 1 else df.index
+        fig = px.bar(df, x=x_axis, y=measurement_col, title=f"{measurement_col} by {name}")
         chart_html = fig.to_html(full_html=False, include_plotlyjs='cdn')
 
     table_html = df.to_html(index=False)

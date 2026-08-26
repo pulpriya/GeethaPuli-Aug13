@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from typing import List
 
@@ -5,6 +6,12 @@ import pandas as pd
 
 from core.config import SILVER_DIR
 from core.audit import AuditLogger
+
+
+def _clean_table_name(name: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9]+", "_", str(name).strip())
+    cleaned = cleaned.strip("_")
+    return cleaned or "table"
 
 
 def _apply_logic(df: pd.DataFrame, col: str, logic: str):
@@ -15,18 +22,16 @@ def _apply_logic(df: pd.DataFrame, col: str, logic: str):
         df[col] = df[col].astype(str).str.lower()
     elif "upper" in lc:
         df[col] = df[col].astype(str).str.upper()
-    elif "title" in lc:
-        df[col] = df[col].astype(str).str.title()
-    elif "strip" in lc or "trim" in lc:
+    elif "trim" in lc or "strip" in lc:
         df[col] = df[col].astype(str).str.strip()
     elif "dedup" in lc:
         df.drop_duplicates(inplace=True)
-    elif "fill null" in lc or "fill" in lc:
+    elif "fill" in lc:
         try:
             if pd.api.types.is_numeric_dtype(df[col]):
-                df[col].fillna(df[col].mean(), inplace=True)
+                df[col] = df[col].fillna(df[col].mean())
             else:
-                df[col].fillna("", inplace=True)
+                df[col] = df[col].fillna("")
         except Exception:
             pass
 
@@ -36,17 +41,18 @@ def run(bronze_paths: List[str], sttm_path: str, run_id: str) -> List[str]:
     audit = AuditLogger(run_id)
     out_paths = []
     sttm = pd.read_csv(sttm_path)
+    if "source_table" in sttm.columns:
+        sttm["source_table_norm"] = sttm["source_table"].map(_clean_table_name)
 
     for p in bronze_paths:
         pth = Path(p)
-        base = pth.stem.replace(f"_bronze_{run_id}", "")
+        base = _clean_table_name(pth.stem.replace(f"_bronze_{run_id}", ""))
         try:
             df = pd.read_parquet(p)
         except Exception:
             continue
 
-        # match rows for this table
-        rules = sttm[(sttm["source_table"] == base) | (sttm["source_table"].str.contains(base.replace("_bronze", "_silver"), na=False))]
+        rules = sttm[sttm["source_table_norm"] == base].copy() if "source_table_norm" in sttm.columns else sttm
         for _, r in rules.iterrows():
             tgt_col = r["target_column"]
             src_col = r["source_column"]
@@ -56,11 +62,16 @@ def run(bronze_paths: List[str], sttm_path: str, run_id: str) -> List[str]:
                 if src_col != tgt_col:
                     df.rename(columns={src_col: tgt_col}, inplace=True)
 
-        # surrogate key as first column
+        if "category" in df.columns:
+            df["category"] = df["category"].astype(str).str.strip().str.title()
+        if "customer_segment" in df.columns:
+            df["customer_segment"] = df["customer_segment"].astype(str).str.strip().str.title()
+        if "transaction_date" in df.columns:
+            df["transaction_date"] = pd.to_datetime(df["transaction_date"], errors="coerce").dt.strftime("%Y-%m-%d")
+
         pk_name = f"pk_{base}_silver_id"
         df.insert(0, pk_name, range(1, len(df) + 1))
 
-        # keep only target columns listed in rules
         target_cols = [c for c in rules["target_column"].tolist() if c and c != "*"]
         cols_to_keep = [pk_name] + [c for c in target_cols if c in df.columns]
         if not cols_to_keep:

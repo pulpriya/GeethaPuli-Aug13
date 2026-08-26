@@ -1,0 +1,11 @@
+source_schema,source_table,source_column,target_schema,target_table,target_column,transformation_type,transformation_logic
+landing,sales_data,*,bronze,sales_data_bronze,_load_timestamp,metadata_inject,_load_timestamp
+landing,sales_data,*,bronze,sales_data_bronze,_source_file,metadata_inject,_source_file
+landing,2,*,bronze,2_bronze,_load_timestamp,metadata_inject,_load_timestamp
+landing,2,*,bronze,2_bronze,_source_file,metadata_inject,_source_file
+landing,products,*,bronze,products_bronze,_load_timestamp,metadata_inject,_load_timestamp
+landing,products,*,bronze,products_bronze,_source_file,metadata_inject,_source_file
+landing,3,*,bronze,3_bronze,_load_timestamp,metadata_inject,_load_timestamp
+landing,3,*,bronze,3_bronze,_source_file,metadata_inject,_source_file
+landing,stores,*,bronze,stores_bronze,_load_timestamp,metadata_inject,_load_timestamp
+landing,stores,*,bronze,stores_bronze,_source_file,metadata_inject,_source_file
